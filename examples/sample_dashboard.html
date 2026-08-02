@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Budget Detective — Spending Dashboard</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #f9f9f7;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .viz-root {
+    --surface-1:      #fcfcfb;
+    --page-plane:      #f9f9f7;
+    --text-primary:    #0b0b0b;
+    --text-secondary:  #52514e;
+    --text-muted:      #898781;
+    --gridline:        #e1e0d9;
+    --baseline:        #c3c2b7;
+    --border:          rgba(11,11,11,0.10);
+    --success-text:    #006300;
+    --status-good:     #0ca30c;
+    --status-warning:  #fab219;
+    --status-serious:  #ec835a;
+    --status-critical: #d03b3b;
+    --series-1: #2a78d6; --series-2: #eb6834; --series-3: #1baf7a; --series-4: #eda100;
+    --series-5: #e87ba4; --series-6: #008300; --series-7: #4a3aa7; --series-8: #e34948;
+    --series-other: #898781;
+    --series-1-wash: rgba(42,120,214,0.10);
+    color-scheme: light;
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 28px 20px 60px;
+    color: var(--text-primary);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) body { background: #0d0d0d; }
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --surface-1: #1a1a19; --page-plane: #0d0d0d;
+      --text-primary: #ffffff; --text-secondary: #c3c2b7; --text-muted: #898781;
+      --gridline: #2c2c2a; --baseline: #383835; --border: rgba(255,255,255,0.10);
+      --success-text: #0ca30c;
+      --series-1: #3987e5; --series-2: #d95926; --series-3: #199e70; --series-4: #c98500;
+      --series-5: #d55181; --series-6: #008300; --series-7: #9085e9; --series-8: #e66767;
+      --series-1-wash: rgba(57,135,229,0.14);
+    }
+  }
+  :root[data-theme="dark"] body { background: #0d0d0d; }
+  :root[data-theme="dark"] .viz-root {
+    color-scheme: dark;
+    --surface-1: #1a1a19; --page-plane: #0d0d0d;
+    --text-primary: #ffffff; --text-secondary: #c3c2b7; --text-muted: #898781;
+    --gridline: #2c2c2a; --baseline: #383835; --border: rgba(255,255,255,0.10);
+    --success-text: #0ca30c;
+    --series-1: #3987e5; --series-2: #d95926; --series-3: #199e70; --series-4: #c98500;
+    --series-5: #d55181; --series-6: #008300; --series-7: #9085e9; --series-8: #e66767;
+    --series-1-wash: rgba(57,135,229,0.14);
+  }
+
+  header.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  header.top h1 { font-size: 20px; margin: 0 0 4px; }
+  header.top p { margin: 0; color: var(--text-secondary); font-size: 13px; }
+  .controls { display: flex; gap: 8px; }
+  button.ghost-btn {
+    background: var(--surface-1); border: 1px solid var(--border); color: var(--text-primary);
+    border-radius: 8px; padding: 6px 12px; font-size: 13px; cursor: pointer;
+  }
+  button.ghost-btn:hover { background: var(--gridline); }
+
+  .hero { padding: 28px 0 8px; }
+  .hero .label { font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; }
+  .hero .value { font-size: 48px; font-weight: 600; line-height: 1.1; }
+  .hero .sub { font-size: 13px; color: var(--text-muted); margin-top: 6px; }
+
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 12px; }
+  .stat-tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+  .stat-tile .label { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+  .stat-tile .value { font-size: 22px; font-weight: 600; }
+  .stat-tile .delta { font-size: 12px; margin-top: 4px; }
+  .delta.up { color: var(--status-critical); }
+  .delta.down { color: var(--success-text); }
+
+  section.block { margin-top: 36px; }
+  section.block h2 { font-size: 16px; margin: 0 0 4px; }
+  section.block .hint { font-size: 12px; color: var(--text-muted); margin: 0 0 14px; }
+
+  .bar-row { display: flex; align-items: center; gap: 10px; padding: 5px 0; }
+  .bar-label {
+    width: 190px; flex-shrink: 0; font-size: 13px; color: var(--text-primary);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .bar-track { flex: 1; background: var(--gridline); border-radius: 4px; height: 20px; position: relative; }
+  .bar-fill { height: 20px; border-radius: 0 4px 4px 0; min-width: 3px; }
+  .bar-value {
+    width: 100px; text-align: right; font-variant-numeric: tabular-nums;
+    font-size: 13px; color: var(--text-secondary); flex-shrink: 0;
+  }
+
+  .chart-wrap { position: relative; }
+  svg.trend { width: 100%; height: 220px; overflow: visible; }
+  .trend-area { fill: var(--series-1-wash); }
+  .trend-line { fill: none; stroke: var(--series-1); stroke-width: 2px; stroke-linecap: round; stroke-linejoin: round; }
+  .trend-dot { fill: var(--series-1); stroke: var(--surface-1); stroke-width: 2px; }
+  .trend-axis-label { fill: var(--text-muted); font-size: 11px; }
+  .trend-crosshair { stroke: var(--baseline); stroke-width: 1px; }
+
+  .viz-tooltip {
+    position: fixed; pointer-events: none; z-index: 50; display: none;
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 10px; font-size: 12px; color: var(--text-primary);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.18); max-width: 240px;
+  }
+  .viz-tooltip .t-title { font-weight: 600; margin-bottom: 2px; }
+  .viz-tooltip .t-sub { color: var(--text-secondary); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--gridline); }
+  th { color: var(--text-secondary); font-weight: 600; cursor: pointer; user-select: none; white-space: nowrap; }
+  th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  th:hover { color: var(--text-primary); }
+  .sort-arrow { font-size: 10px; margin-left: 3px; color: var(--text-muted); }
+
+  .filters { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .filters input, .filters select {
+    background: var(--surface-1); border: 1px solid var(--border); color: var(--text-primary);
+    border-radius: 8px; padding: 6px 10px; font-size: 13px;
+  }
+  .table-scroll { max-height: 420px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; }
+  .table-scroll table { font-size: 12.5px; }
+  .table-scroll thead th { position: sticky; top: 0; background: var(--surface-1); }
+
+  .rank-list { display: flex; flex-direction: column; }
+  .rank-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--gridline); font-size: 13px; }
+  .rank-row:last-child { border-bottom: none; }
+  .rank-num { width: 20px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .rank-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rank-value { font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+
+  .badge-flag { color: var(--status-serious); font-weight: 600; white-space: nowrap; }
+  .empty-note { color: var(--text-muted); font-size: 13px; padding: 12px 0; }
+
+  footer.disclaimer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--gridline); font-size: 12px; color: var(--text-muted); }
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <header class="top">
+    <div>
+      <h1>Budget Detective</h1>
+      <p id="header-sub">Spending dashboard</p>
+    </div>
+    <div class="controls">
+      <button class="ghost-btn" id="theme-toggle" type="button">Toggle theme</button>
+    </div>
+  </header>
+
+  <div class="hero">
+    <div class="label" id="hero-label">Total spending</div>
+    <div class="value" id="hero-value">$0</div>
+    <div class="sub" id="hero-sub"></div>
+  </div>
+
+  <div class="stat-grid" id="stat-grid"></div>
+
+  <section class="block">
+    <h2>Spending by category</h2>
+    <p class="hint">Categorized automatically from transaction descriptions.</p>
+    <div id="category-bars"></div>
+  </section>
+
+  <section class="block">
+    <h2>Monthly trend</h2>
+    <p class="hint">Total spend per month. Hover a point for the exact amount.</p>
+    <div class="chart-wrap">
+      <svg class="trend" id="trend-svg" viewBox="0 0 600 220" preserveAspectRatio="none"></svg>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>Likely recurring charges</h2>
+    <p class="hint">Detected by matching merchant, amount, and cadence across the statement — verify before canceling anything.</p>
+    <div id="subscriptions-wrap"></div>
+  </section>
+
+  <section class="block">
+    <h2>Unusual transactions</h2>
+    <p class="hint">Expenses well above the typical amount for their category.</p>
+    <div id="anomalies-wrap"></div>
+  </section>
+
+  <section class="block">
+    <h2>Top merchants</h2>
+    <div id="top-merchants" class="rank-list"></div>
+  </section>
+
+  <section class="block">
+    <h2>All transactions</h2>
+    <div class="filters">
+      <input type="search" id="txn-search" placeholder="Search description…">
+      <select id="txn-category-filter"></select>
+    </div>
+    <div class="table-scroll">
+      <table id="txn-table">
+        <thead>
+          <tr>
+            <th data-key="date">Date</th>
+            <th data-key="description">Description</th>
+            <th data-key="category">Category</th>
+            <th data-key="amount" class="num">Amount</th>
+          </tr>
+        </thead>
+        <tbody id="txn-tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer class="disclaimer">
+    Categorization and detection here are automated pattern-matching, not financial advice — spot-check
+    anything before acting on it (especially "recurring charges" and "unusual transactions"). Generated
+    <span id="generated-at"></span> entirely on your own machine; nothing in this file is sent anywhere.
+  </footer>
+</div>
+
+<div class="viz-tooltip" id="tooltip"></div>
+
+<script id="budget-data" type="application/json">{"generatedAt": "2026-08-02T01:35:22+00:00", "dateRange": {"start": "2026-01-01", "end": "2026-04-23"}, "totalIncome": 21245.0, "totalExpenses": 11562.12, "net": 9682.88, "spendByCategory": {"Housing & Rent": 6000.0, "Groceries": 1544.61, "Shopping & Retail": 1214.86, "Dining & Coffee": 550.3, "Insurance": 528.0, "Gas & Fuel": 465.89, "Utilities": 359.96, "Subscriptions & Streaming": 325.88, "Medical & Pharmacy": 210.0, "Transfers & Payments": 130.16, "Cash & ATM": 100.0, "Health & Fitness": 99.96, "Entertainment": 32.5}, "spendByMonth": {"2026-01": 2772.66, "2026-02": 2758.44, "2026-03": 3376.41, "2026-04": 2654.61}, "topMerchants": [{"merchant": "SUNVIEW APARTMENTS RENT", "total": 6000.0}, {"merchant": "BEST BUY", "total": 899.0}, {"merchant": "WHOLE FOODS MKT", "total": 539.58}, {"merchant": "GEICO INSURANCE", "total": 528.0}, {"merchant": "TRADER JOE S", "total": 423.08}, {"merchant": "COMCAST XFINITY", "total": 359.96}, {"merchant": "AMAZON COM MK4TF2", "total": 315.86}, {"merchant": "SAFEWAY STORE", "total": 289.2}, {"merchant": "COSTCO WHSE", "total": 271.29}, {"merchant": "CORNER CAFE", "total": 250.09}, {"merchant": "ADOBE CREATIVE CLOUD", "total": 219.96}, {"merchant": "URGENT CARE CLINIC", "total": 210.0}, {"merchant": "CHEVRON", "total": 163.59}, {"merchant": "76 MAIN ST", "total": 155.82}, {"merchant": "SHELL OIL", "total": 146.48}], "subscriptions": [{"merchant": "SUNVIEW APARTMENTS RENT", "sample_description": "SUNVIEW APARTMENTS RENT", "cadence": "monthly", "occurrences": 4, "average_amount": 1500.0, "last_charge_date": "2026-04-01", "estimated_annual_cost": 18000.0}, {"merchant": "GEICO INSURANCE", "sample_description": "GEICO INSURANCE", "cadence": "monthly", "occurrences": 4, "average_amount": 132.0, "last_charge_date": "2026-04-14", "estimated_annual_cost": 1584.0}, {"merchant": "COMCAST XFINITY", "sample_description": "COMCAST XFINITY", "cadence": "monthly", "occurrences": 4, "average_amount": 89.99, "last_charge_date": "2026-04-12", "estimated_annual_cost": 1079.88}, {"merchant": "ADOBE CREATIVE CLOUD", "sample_description": "ADOBE  CREATIVE CLOUD", "cadence": "monthly", "occurrences": 4, "average_amount": 54.99, "last_charge_date": "2026-04-18", "estimated_annual_cost": 659.88}, {"merchant": "PLANET FITNESS", "sample_description": "PLANET FITNESS", "cadence": "monthly", "occurrences": 4, "average_amount": 24.99, "last_charge_date": "2026-04-09", "estimated_annual_cost": 299.88}, {"merchant": "NETFLIX COM", "sample_description": "NETFLIX.COM", "cadence": "monthly", "occurrences": 4, "average_amount": 15.49, "last_charge_date": "2026-04-03", "estimated_annual_cost": 185.88}, {"merchant": "SPOTIFY USA", "sample_description": "SPOTIFY USA", "cadence": "monthly", "occurrences": 4, "average_amount": 10.99, "last_charge_date": "2026-04-06", "estimated_annual_cost": 131.88}], "subscriptionsAnnualTotal": 21941.4, "anomalies": [{"date": "2026-03-19", "description": "BEST BUY 00112", "category": "Shopping & Retail", "amount": -899.0, "category_median": 105.85, "times_above_median": 8.5}], "transactions": [{"date": "2026-01-01", "description": "ACME CORP PAYROLL DIRECT DEP", "amount": 2650.0, "category": "Income"}, {"date": "2026-01-01", "description": "SUNVIEW APARTMENTS RENT", "amount": -1500.0, "category": "Housing & Rent"}, {"date": "2026-01-02", "description": "WHOLE FOODS MKT 511", "amount": -134.53, "category": "Groceries"}, {"date": "2026-01-03", "description": "NETFLIX.COM", "amount": -15.49, "category": "Subscriptions & Streaming"}, {"date": "2026-01-03", "description": "STARBUCKS STORE 1145", "amount": -41.48, "category": "Dining & Coffee"}, {"date": "2026-01-05", "description": "76 - MAIN ST", "amount": -45.69, "category": "Gas & Fuel"}, {"date": "2026-01-05", "description": "ZELLE TO J SMITH", "amount": -52.44, "category": "Transfers & Payments"}, {"date": "2026-01-06", "description": "SPOTIFY USA", "amount": -10.99, "category": "Subscriptions & Streaming"}, {"date": "2026-01-07", "description": "CHIPOTLE 2290", "amount": -7.46, "category": "Dining & Coffee"}, {"date": "2026-01-09", "description": "PLANET FITNESS", "amount": -24.99, "category": "Health & Fitness"}, {"date": "2026-01-09", "description": "COSTCO WHSE #221", "amount": -103.35, "category": "Groceries"}, {"date": "2026-01-11", "description": "CORNER CAFE", "amount": -22.31, "category": "Dining & Coffee"}, {"date": "2026-01-12", "description": "COMCAST XFINITY", "amount": -89.99, "category": "Utilities"}, {"date": "2026-01-13", "description": "SHELL OIL 57291", "amount": -44.43, "category": "Gas & Fuel"}, {"date": "2026-01-14", "description": "GEICO INSURANCE", "amount": -132.0, "category": "Insurance"}, {"date": "2026-01-15", "description": "ACME CORP PAYROLL DIRECT DEP", "amount": 2650.0, "category": "Income"}, {"date": "2026-01-15", "description": "CHIPOTLE 2290", "amount": -9.54, "category": "Dining & Coffee"}, {"date": "2026-01-16", "description": "TRADER JOE'S #112", "amount": -121.23, "category": "Groceries"}, {"date": "2026-01-18", "description": "ADOBE  CREATIVE CLOUD", "amount": -54.99, "category": "Subscriptions & Streaming"}, {"date": "2026-01-19", "description": "CORNER CAFE", "amount": -8.31, "category": "Dining & Coffee"}, {"date": "2026-01-21", "description": "CHEVRON 00293", "amount": -31.24, "category": "Gas & Fuel"}, {"date": "2026-01-22", "description": "AMAZON.COM*MK4TF2", "amount": -105.85, "category": "Shopping & Retail"}, {"date": "2026-01-23", "description": "TRADER JOE'S #112", "amount": -73.4, "category": "Groceries"}, {"date": "2026-01-23", "description": "STARBUCKS STORE 1145", "amount": -42.95, "category": "Dining & Coffee"}, {"date": "2026-01-25", "description": "ATM WITHDRAWAL", "amount": -100.0, "category": "Cash & ATM"}, {"date": "2026-02-01", "description": "ACME CORP PAYROLL DIRECT DEP", "amount": 2650.0, "category": "Income"}, {"date": "2026-02-01", "description": "SUNVIEW APARTMENTS RENT", "amount": -1500.0, "category": "Housing & Rent"}, {"date": "2026-02-02", "description": "SAFEWAY STORE 0234", "amount": -45.82, "category": "Groceries"}, {"date": "2026-02-02", "description": "ZELLE TO J SMITH", "amount": -77.72, "category": "Transfers & Payments"}, {"date": "2026-02-03", "description": "NETFLIX.COM", "amount": -15.49, "category": "Subscriptions & Streaming"}, {"date": "2026-02-03", "description": "CORNER CAFE", "amount": -36.31, "category": "Dining & Coffee"}, {"date": "2026-02-05", "description": "CHEVRON 00293", "amount": -48.24, "category": "Gas & Fuel"}, {"date": "2026-02-06", "description": "SPOTIFY USA", "amount": -10.99, "category": "Subscriptions & Streaming"}, {"date": "2026-02-07", "description": "CORNER CAFE", "amount": -28.84, "category": "Dining & Coffee"}, {"date": "2026-02-09", "description": "PLANET FITNESS", "amount": -24.99, "category": "Health & Fitness"}, {"date": "2026-02-09", "description": "SAFEWAY STORE 0234", "amount": -74.1, "category": "Groceries"}, {"date": "2026-02-11", "description": "CORNER CAFE", "amount": -20.1, "category": "Dining & Coffee"}, {"date": "2026-02-12", "description": "COMCAST XFINITY", "amount": -89.99, "category": "Utilities"}, {"date": "2026-02-13", "description": "ACME CORP PAYROLL DIRECT DEP", "amount": 2650.0, "category": "Income"}, {"date": "2026-02-13", "description": "CHEVRON 00293", "amount": -45.22, "category": "Gas & Fuel"}, {"date": "2026-02-14", "description": "GEICO INSURANCE", "amount": -132.0, "category": "Insurance"}, {"date": "2026-02-15", "description": "CHIPOTLE 2290", "amount": -36.98, "category": "Dining & Coffee"}, {"date": "2026-02-15", "description": "AMAZON.COM*MK4TF2", "amount": -35.2, "category": "Shopping & Retail"}, {"date": "2026-02-16", "description": "TRADER JOE'S #112", "amount": -94.26, "category": "Groceries"}, {"date": "2026-02-18", "description": "ADOBE  CREATIVE CLOUD", "amount": -54.99, "category": "Subscriptions & Streaming"}, {"date": "2026-02-18", "description": "TST* CORNER MKT 4471", "amount": -21.46, "category": "Groceries"}, {"date": "2026-02-19", "description": "CHIPOTLE 2290", "amount": -9.19, "category": "Dining & Coffee"}, {"date": "2026-02-21", "description": "SHELL OIL 57291", "amount": -32.95, "category": "Gas & Fuel"}, {"date": "2026-02-22", "description": "URGENT CARE CLINIC", "amount": -210.0, "category": "Medical & Pharmacy"}, {"date": "2026-02-23", "description": "SAFEWAY STORE 0234", "amount": -87.12, "category": "Groceries"}, {"date": "2026-02-23", "description": "DOORDASH*LOCAL EATS", "amount": -26.48, "category": "Dining & Coffee"}, {"date": "2026-03-01", "description": "ACME CORP PAYROLL DIRECT DEP", "amount": 2650.0, "category": "Income"}, {"date": "2026-03-01", "description": "SUNVIEW APARTMENTS RENT", "amount": -1500.0, "category": "Housing & Rent"}, {"date": "2026-03-02", "description": "WHOLE FOODS MKT 511", "amount": -70.71, "category": "Groceries"}, {"date": "2026-03-03", "description": "NETFLIX.COM", "amount": -15.49, "category": "Subscriptions & Streaming"}, {"date": "2026-03-03", "description": "CORNER CAFE", "amount": -33.18, "category": "Dining & Coffee"}, {"date": "2026-03-05", "description": "CHEVRON 00293", "amount": -38.89, "category": "Gas & Fuel"}, {"date": "2026-03-06", "description": "SPOTIFY USA", "amount": -10.99, "category": "Subscriptions & Streaming"}, {"date": "2026-03-07", "description": "STARBUCKS STORE 1145", "amount": -8.37, "category": "Dining & Coffee"}, {"date": "2026-03-09", "description": "PLANET FITNESS", "amount": -24.99, "category": "Health & Fitness"}, {"date": "2026-03-09", "description": "WHOLE FOODS MKT 511", "amount": -97.41, "category": "Groceries"}, {"date": "2026-03-11", "description": "DOORDASH*LOCAL EATS", "amount": -31.24, "category": "Dining & Coffee"}, {"date": "2026-03-12", "description": "COMCAST XFINITY", "amount": -89.99, "category": "Utilities"}, {"date": "2026-03-12", "description": "AMAZON.COM*MK4TF2", "amount": -59.79, "category": "Shopping & Retail"}, {"date": "2026-03-13", "description": "76 - MAIN ST", "amount": -32.93, "category": "Gas & Fuel"}, {"date": "2026-03-14", "description": "GEICO INSURANCE", "amount": -132.0, "category": "Insurance"}, {"date": "2026-03-15", "description": "ACME CORP PAYROLL DIRECT DEP", "amount": 2650.0, "category": "Income"}, {"date": "2026-03-15", "description": "CORNER CAFE", "amount": -17.1, "category": "Dining & Coffee"}, {"date": "2026-03-16", "description": "COSTCO WHSE #221", "amount": -42.22, "category": "Groceries"}, {"date": "2026-03-18", "description": "ADOBE  CREATIVE CLOUD", "amount": -54.99, "category": "Subscriptions & Streaming"}, {"date": "2026-03-19", "description": "CORNER CAFE", "amount": -40.59, "category": "Dining & Coffee"}, {"date": "2026-03-19", "description": "BEST BUY 00112", "amount": -899.0, "category": "Shopping & Retail"}, {"date": "2026-03-21", "description": "SHELL OIL 57291", "amount": -35.46, "category": "Gas & Fuel"}, {"date": "2026-03-23", "description": "TRADER JOE'S #112", "amount": -134.19, "category": "Groceries"}, {"date": "2026-03-23", "description": "DOORDASH*LOCAL EATS", "amount": -6.88, "category": "Dining & Coffee"}, {"date": "2026-04-01", "description": "ACME CORP PAYROLL DIRECT DEP", "amount": 2650.0, "category": "Income"}, {"date": "2026-04-01", "description": "SUNVIEW APARTMENTS RENT", "amount": -1500.0, "category": "Housing & Rent"}, {"date": "2026-04-02", "description": "SAFEWAY STORE 0234", "amount": -82.16, "category": "Groceries"}, {"date": "2026-04-03", "description": "NETFLIX.COM", "amount": -15.49, "category": "Subscriptions & Streaming"}, {"date": "2026-04-03", "description": "DOORDASH*LOCAL EATS", "amount": -32.63, "category": "Dining & Coffee"}, {"date": "2026-04-05", "description": "SHELL OIL 57291", "amount": -33.64, "category": "Gas & Fuel"}, {"date": "2026-04-06", "description": "SPOTIFY USA", "amount": -10.99, "category": "Subscriptions & Streaming"}, {"date": "2026-04-06", "description": "CASH APP*REFUND", "amount": 45.0, "category": "Transfers & Payments"}, {"date": "2026-04-07", "description": "CORNER CAFE", "amount": -43.35, "category": "Dining & Coffee"}, {"date": "2026-04-09", "description": "PLANET FITNESS", "amount": -24.99, "category": "Health & Fitness"}, {"date": "2026-04-09", "description": "WHOLE FOODS MKT 511", "amount": -127.76, "category": "Groceries"}, {"date": "2026-04-10", "description": "AMC 00114", "amount": -32.5, "category": "Entertainment"}, {"date": "2026-04-11", "description": "CHIPOTLE 2290", "amount": -9.24, "category": "Dining & Coffee"}, {"date": "2026-04-12", "description": "COMCAST XFINITY", "amount": -89.99, "category": "Utilities"}, {"date": "2026-04-13", "description": "76 - MAIN ST", "amount": -39.23, "category": "Gas & Fuel"}, {"date": "2026-04-14", "description": "GEICO INSURANCE", "amount": -132.0, "category": "Insurance"}, {"date": "2026-04-15", "description": "ACME CORP PAYROLL DIRECT DEP", "amount": 2650.0, "category": "Income"}, {"date": "2026-04-15", "description": "CHIPOTLE 2290", "amount": -15.05, "category": "Dining & Coffee"}, {"date": "2026-04-16", "description": "COSTCO WHSE #221", "amount": -125.72, "category": "Groceries"}, {"date": "2026-04-18", "description": "ADOBE  CREATIVE CLOUD", "amount": -54.99, "category": "Subscriptions & Streaming"}, {"date": "2026-04-19", "description": "CHIPOTLE 2290", "amount": -6.47, "category": "Dining & Coffee"}, {"date": "2026-04-21", "description": "76 - MAIN ST", "amount": -37.97, "category": "Gas & Fuel"}, {"date": "2026-04-21", "description": "AMAZON.COM*MK4TF2", "amount": -115.02, "category": "Shopping & Retail"}, {"date": "2026-04-23", "description": "WHOLE FOODS MKT 511", "amount": -109.17, "category": "Groceries"}, {"date": "2026-04-23", "description": "CHIPOTLE 2290", "amount": -16.25, "category": "Dining & Coffee"}]}</script>
+<script>
+(function () {
+  "use strict";
+  var DATA = JSON.parse(document.getElementById("budget-data").textContent);
+  var SERIES_SLOTS = 8;
+  var fmt = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+  var fmtCompact = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 });
+
+  function seriesColor(index) {
+    return index < SERIES_SLOTS ? "var(--series-" + (index + 1) + ")" : "var(--series-other)";
+  }
+
+  function monthLabel(key) {
+    var parts = key.split("-");
+    var d = new Date(Number(parts[0]), Number(parts[1]) - 1, 1);
+    return d.toLocaleDateString("en-US", { month: "short", year: "2-digit" });
+  }
+
+  // ---- Theme toggle ------------------------------------------------------
+  var THEME_KEY = "budget-detective-theme";
+  function applyTheme(mode) {
+    if (mode) { document.documentElement.setAttribute("data-theme", mode); }
+    else { document.documentElement.removeAttribute("data-theme"); }
+  }
+  var savedTheme = localStorage.getItem(THEME_KEY);
+  if (savedTheme) applyTheme(savedTheme);
+  document.getElementById("theme-toggle").addEventListener("click", function () {
+    var current = document.documentElement.getAttribute("data-theme");
+    var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    var next = current === "dark" ? "light" : current === "light" ? null : (prefersDark ? "light" : "dark");
+    applyTheme(next);
+    if (next) localStorage.setItem(THEME_KEY, next); else localStorage.removeItem(THEME_KEY);
+  });
+
+  // ---- Tooltip ------------------------------------------------------------
+  var tooltip = document.getElementById("tooltip");
+  function showTooltip(x, y, title, sub) {
+    tooltip.innerHTML = '<div class="t-title"></div><div class="t-sub"></div>';
+    tooltip.querySelector(".t-title").textContent = title;
+    tooltip.querySelector(".t-sub").textContent = sub || "";
+    tooltip.style.display = "block";
+    var pad = 14;
+    var top = y + pad, left = x + pad;
+    tooltip.style.top = top + "px";
+    tooltip.style.left = left + "px";
+    var rect = tooltip.getBoundingClientRect();
+    if (rect.right > window.innerWidth) tooltip.style.left = (x - rect.width - pad) + "px";
+    if (rect.bottom > window.innerHeight) tooltip.style.top = (y - rect.height - pad) + "px";
+  }
+  function hideTooltip() { tooltip.style.display = "none"; }
+
+  // ---- Header / hero / stat tiles -----------------------------------------
+  function renderHeader() {
+    var range = DATA.dateRange;
+    document.getElementById("header-sub").textContent = range
+      ? "Covers " + range.start + " through " + range.end
+      : "Spending dashboard";
+    document.getElementById("hero-value").textContent = fmt.format(DATA.totalExpenses || 0);
+    document.getElementById("hero-sub").textContent = range ? (range.start + " – " + range.end) : "";
+    var gen = new Date(DATA.generatedAt);
+    document.getElementById("generated-at").textContent = isNaN(gen) ? DATA.generatedAt : gen.toLocaleString();
+  }
+
+  function monthOverMonthDelta() {
+    var months = Object.keys(DATA.spendByMonth || {}).sort();
+    if (months.length < 2) return null;
+    var last = DATA.spendByMonth[months[months.length - 1]];
+    var priorMonths = months.slice(0, -1);
+    var priorAvg = priorMonths.reduce(function (s, m) { return s + DATA.spendByMonth[m]; }, 0) / priorMonths.length;
+    if (!priorAvg) return null;
+    return { last: last, priorAvg: priorAvg, pct: ((last - priorAvg) / priorAvg) * 100 };
+  }
+
+  function renderStatTiles() {
+    var grid = document.getElementById("stat-grid");
+    var tiles = [];
+    tiles.push({ label: "Total income", value: fmt.format(DATA.totalIncome || 0) });
+    tiles.push({ label: "Net (income − spend)", value: fmt.format(DATA.net || 0) });
+    tiles.push({
+      label: "Recurring charges",
+      value: (DATA.subscriptions || []).length + " found",
+      sub: fmt.format(DATA.subscriptionsAnnualTotal || 0) + " / yr est."
+    });
+    tiles.push({ label: "Unusual transactions", value: String((DATA.anomalies || []).length) });
+
+    var mom = monthOverMonthDelta();
+    if (mom) {
+      var up = mom.pct >= 0;
+      tiles.push({
+        label: "Last month vs. prior avg",
+        value: fmt.format(mom.last),
+        deltaText: (up ? "▲ " : "▼ ") + Math.abs(mom.pct).toFixed(0) + "%",
+        deltaClass: up ? "up" : "down"
+      });
+    }
+
+    grid.innerHTML = "";
+    tiles.forEach(function (t) {
+      var el = document.createElement("div");
+      el.className = "stat-tile";
+      var deltaHtml = t.deltaText ? '<div class="delta ' + t.deltaClass + '">' + t.deltaText + "</div>" : "";
+      var subHtml = t.sub ? '<div class="delta">' + t.sub + "</div>" : "";
+      el.innerHTML = '<div class="label"></div><div class="value"></div>' + deltaHtml + subHtml;
+      el.querySelector(".label").textContent = t.label;
+      el.querySelector(".value").textContent = t.value;
+      grid.appendChild(el);
+    });
+  }
+
+  // ---- Category bar chart ---------------------------------------------------
+  function renderCategoryBars() {
+    var container = document.getElementById("category-bars");
+    var entries = Object.keys(DATA.spendByCategory || {}).map(function (k) {
+      return { name: k, total: DATA.spendByCategory[k] };
+    }).sort(function (a, b) { return b.total - a.total; });
+
+    if (!entries.length) {
+      container.innerHTML = '<p class="empty-note">No categorized expenses to show.</p>';
+      return;
+    }
+    var max = entries[0].total;
+    var grandTotal = entries.reduce(function (s, e) { return s + e.total; }, 0);
+    container.innerHTML = "";
+    entries.forEach(function (e, i) {
+      var row = document.createElement("div");
+      row.className = "bar-row";
+      var pct = max > 0 ? (e.total / max) * 100 : 0;
+      row.innerHTML =
+        '<div class="bar-label"></div>' +
+        '<div class="bar-track"><div class="bar-fill"></div></div>' +
+        '<div class="bar-value"></div>';
+      row.querySelector(".bar-label").textContent = e.name;
+      row.querySelector(".bar-value").textContent = fmt.format(e.total);
+      var fill = row.querySelector(".bar-fill");
+      fill.style.width = pct + "%";
+      fill.style.background = seriesColor(i);
+      row.addEventListener("mousemove", function (ev) {
+        var share = grandTotal > 0 ? ((e.total / grandTotal) * 100).toFixed(1) : "0";
+        showTooltip(ev.clientX, ev.clientY, e.name, fmt.format(e.total) + " · " + share + "% of spend");
+      });
+      row.addEventListener("mouseleave", hideTooltip);
+      container.appendChild(row);
+    });
+  }
+
+  // ---- Monthly trend line chart ---------------------------------------------
+  function renderTrend() {
+    var svg = document.getElementById("trend-svg");
+    var months = Object.keys(DATA.spendByMonth || {}).sort();
+    if (months.length < 2) {
+      svg.parentElement.innerHTML = '<p class="empty-note">Need at least two months of data to draw a trend line.</p>';
+      return;
+    }
+    var values = months.map(function (m) { return DATA.spendByMonth[m]; });
+    var w = 600, h = 220, padL = 8, padR = 8, padT = 16, padB = 28;
+    var max = Math.max.apply(null, values);
+    var min = 0;
+    var innerW = w - padL - padR, innerH = h - padT - padB;
+
+    function xAt(i) { return padL + (months.length === 1 ? innerW / 2 : (i / (months.length - 1)) * innerW); }
+    function yAt(v) { return padT + innerH - ((v - min) / (max - min || 1)) * innerH; }
+
+    var linePoints = values.map(function (v, i) { return xAt(i) + "," + yAt(v); }).join(" ");
+    var areaPoints = "M" + xAt(0) + "," + yAt(0) + " L" + linePoints.split(" ").join(" L") +
+      " L" + xAt(values.length - 1) + "," + yAt(0) + " Z";
+
+    var ns = "http://www.w3.org/2000/svg";
+    function el(tag, attrs) {
+      var e = document.createElementNS(ns, tag);
+      for (var k in attrs) e.setAttribute(k, attrs[k]);
+      return e;
+    }
+
+    svg.innerHTML = "";
+    svg.appendChild(el("line", { x1: padL, y1: yAt(min), x2: w - padR, y2: yAt(min), class: "trend-crosshair" }));
+    svg.appendChild(el("path", { d: areaPoints, class: "trend-area" }));
+    var poly = el("polyline", { points: linePoints, class: "trend-line" });
+    svg.appendChild(poly);
+
+    var dots = [];
+    values.forEach(function (v, i) {
+      var dot = el("circle", { cx: xAt(i), cy: yAt(v), r: 4, class: "trend-dot" });
+      svg.appendChild(dot);
+      dots.push(dot);
+      if (i === 0 || i === values.length - 1 || v === max) {
+        var label = el("text", { x: xAt(i), y: yAt(v) - 10, class: "trend-axis-label", "text-anchor": i === 0 ? "start" : i === values.length - 1 ? "end" : "middle" });
+        label.textContent = fmtCompact.format(v);
+        svg.appendChild(label);
+      }
+    });
+    months.forEach(function (m, i) {
+      if (i === 0 || i === months.length - 1 || i === Math.floor(months.length / 2)) {
+        var label = el("text", { x: xAt(i), y: h - 6, class: "trend-axis-label", "text-anchor": i === 0 ? "start" : i === months.length - 1 ? "end" : "middle" });
+        label.textContent = monthLabel(m);
+        svg.appendChild(label);
+      }
+    });
+
+    var crosshair = el("line", { x1: 0, y1: padT, x2: 0, y2: h - padB, class: "trend-crosshair", style: "display:none" });
+    svg.appendChild(crosshair);
+
+    var overlay = el("rect", { x: padL, y: 0, width: innerW, height: h, fill: "transparent" });
+    overlay.addEventListener("mousemove", function (ev) {
+      var rect = svg.getBoundingClientRect();
+      var scaleX = w / rect.width;
+      var relX = (ev.clientX - rect.left) * scaleX;
+      var idx = Math.round(((relX - padL) / innerW) * (months.length - 1));
+      idx = Math.max(0, Math.min(months.length - 1, idx));
+      crosshair.setAttribute("x1", xAt(idx));
+      crosshair.setAttribute("x2", xAt(idx));
+      crosshair.style.display = "block";
+      showTooltip(ev.clientX, ev.clientY, monthLabel(months[idx]), fmt.format(values[idx]));
+    });
+    overlay.addEventListener("mouseleave", function () { crosshair.style.display = "none"; hideTooltip(); });
+    svg.appendChild(overlay);
+  }
+
+  // ---- Subscriptions table ---------------------------------------------------
+  function renderSubscriptions() {
+    var wrap = document.getElementById("subscriptions-wrap");
+    var subs = DATA.subscriptions || [];
+    if (!subs.length) {
+      wrap.innerHTML = '<p class="empty-note">No recurring charges detected.</p>';
+      return;
+    }
+    var rows = subs.map(function (s) {
+      return "<tr><td>" + s.sample_description + "</td><td>" + s.cadence + "</td>" +
+        '<td class="num">' + fmt.format(s.average_amount) + "</td>" +
+        '<td class="num">' + s.occurrences + "</td>" +
+        "<td>" + s.last_charge_date + "</td>" +
+        '<td class="num">' + fmt.format(s.estimated_annual_cost) + "</td></tr>";
+    }).join("");
+    wrap.innerHTML =
+      '<div class="table-scroll"><table><thead><tr>' +
+      "<th>Merchant</th><th>Cadence</th><th class=\"num\">Avg. amount</th>" +
+      "<th class=\"num\">Times seen</th><th>Last charge</th><th class=\"num\">Est. annual cost</th>" +
+      "</tr></thead><tbody>" + rows + "</tbody></table></div>";
+  }
+
+  // ---- Anomalies list ---------------------------------------------------------
+  function renderAnomalies() {
+    var wrap = document.getElementById("anomalies-wrap");
+    var anomalies = DATA.anomalies || [];
+    if (!anomalies.length) {
+      wrap.innerHTML = '<p class="empty-note">Nothing stood out — no expenses far above their category norm.</p>';
+      return;
+    }
+    var sorted = anomalies.slice().sort(function (a, b) { return Math.abs(b.amount) - Math.abs(a.amount); });
+    var rows = sorted.map(function (a) {
+      return "<tr><td>" + a.date + "</td><td>" + a.description + "</td><td>" + a.category + "</td>" +
+        '<td class="num">' + fmt.format(Math.abs(a.amount)) + "</td>" +
+        '<td class="num badge-flag">▲ ' + a.times_above_median + "× median</td></tr>";
+    }).join("");
+    wrap.innerHTML =
+      '<div class="table-scroll"><table><thead><tr>' +
+      '<th>Date</th><th>Description</th><th>Category</th><th class="num">Amount</th><th class="num">Vs. category median</th>' +
+      "</tr></thead><tbody>" + rows + "</tbody></table></div>";
+  }
+
+  // ---- Top merchants ------------------------------------------------------------
+  function renderTopMerchants() {
+    var list = document.getElementById("top-merchants");
+    var merchants = (DATA.topMerchants || []).slice(0, 10);
+    if (!merchants.length) {
+      list.innerHTML = '<p class="empty-note">No merchant data.</p>';
+      return;
+    }
+    list.innerHTML = merchants.map(function (m, i) {
+      return '<div class="rank-row"><div class="rank-num">' + (i + 1) + '</div>' +
+        '<div class="rank-name"></div><div class="rank-value"></div></div>';
+    }).join("");
+    var rows = list.querySelectorAll(".rank-row");
+    merchants.forEach(function (m, i) {
+      rows[i].querySelector(".rank-name").textContent = m.merchant;
+      rows[i].querySelector(".rank-value").textContent = fmt.format(m.total);
+    });
+  }
+
+  // ---- Transactions table (search / filter / sort) --------------------------------
+  var txnState = { sortKey: "date", sortDir: -1, search: "", category: "" };
+
+  function renderCategoryFilterOptions() {
+    var select = document.getElementById("txn-category-filter");
+    var cats = Array.from(new Set((DATA.transactions || []).map(function (t) { return t.category; }))).sort();
+    select.innerHTML = '<option value="">All categories</option>' +
+      cats.map(function (c) { return '<option value="' + c + '">' + c + "</option>"; }).join("");
+  }
+
+  function renderTxnTable() {
+    var tbody = document.getElementById("txn-tbody");
+    var rows = (DATA.transactions || []).filter(function (t) {
+      var matchesSearch = !txnState.search || t.description.toLowerCase().indexOf(txnState.search) !== -1;
+      var matchesCategory = !txnState.category || t.category === txnState.category;
+      return matchesSearch && matchesCategory;
+    });
+    rows.sort(function (a, b) {
+      var k = txnState.sortKey;
+      var av = a[k], bv = b[k];
+      if (typeof av === "string") { av = av.toLowerCase(); bv = bv.toLowerCase(); }
+      if (av < bv) return -1 * txnState.sortDir;
+      if (av > bv) return 1 * txnState.sortDir;
+      return 0;
+    });
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="4" class="empty-note">No transactions match.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = rows.map(function (t) {
+      return "<tr><td>" + t.date + "</td><td>" + t.description + "</td><td>" + t.category + "</td>" +
+        '<td class="num">' + fmt.format(t.amount) + "</td></tr>";
+    }).join("");
+  }
+
+  function setupTxnControls() {
+    renderCategoryFilterOptions();
+    document.getElementById("txn-search").addEventListener("input", function (ev) {
+      txnState.search = ev.target.value.toLowerCase();
+      renderTxnTable();
+    });
+    document.getElementById("txn-category-filter").addEventListener("change", function (ev) {
+      txnState.category = ev.target.value;
+      renderTxnTable();
+    });
+    document.querySelectorAll("#txn-table th[data-key]").forEach(function (th) {
+      th.addEventListener("click", function () {
+        var key = th.getAttribute("data-key");
+        if (txnState.sortKey === key) { txnState.sortDir *= -1; }
+        else { txnState.sortKey = key; txnState.sortDir = 1; }
+        renderTxnTable();
+      });
+    });
+  }
+
+  // ---- Boot ------------------------------------------------------------------------
+  renderHeader();
+  renderStatTiles();
+  renderCategoryBars();
+  renderTrend();
+  renderSubscriptions();
+  renderAnomalies();
+  renderTopMerchants();
+  setupTxnControls();
+  renderTxnTable();
+})();
+</script>
+</body>
+</html>

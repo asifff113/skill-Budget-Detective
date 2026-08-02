@@ -1,0 +1,93 @@
+{
+  "_comment": "Ordered list of categories. The first category whose pattern matches a transaction description wins, so more specific categories are listed before general ones. Patterns are plain case-insensitive substrings (no regex) — edit freely, or add a whole new category object anywhere in the list.",
+  "categories": [
+    {
+      "name": "Income",
+      "patterns": ["PAYROLL", "DIRECT DEP", "DIR DEP", "DIRECT DEPOSIT", "SALARY", "PAYCHECK", "EMPLOYER", "ADP PAYROLL", "GUSTO"]
+    },
+    {
+      "name": "Transfers & Payments",
+      "patterns": ["ZELLE", "VENMO", "CASH APP", "CASHAPP", "PAYPAL TRANSFER", "XFER", "TRANSFER TO", "TRANSFER FROM", "ACH TRANSFER", "WIRE TRANSFER", "CREDIT CARD PAYMENT", "ONLINE PAYMENT THANK YOU", "AUTOPAY"]
+    },
+    {
+      "name": "Housing & Rent",
+      "patterns": ["RENT", "PROPERTY MGMT", "PROPERTY MANAGEMENT", "APARTMENTS", "REALTY", "MORTGAGE", "HOA "]
+    },
+    {
+      "name": "Utilities",
+      "patterns": ["COMCAST", "XFINITY", "SPECTRUM", "AT&T", "ATT*", "VERIZON", "T-MOBILE", "TMOBILE", "PG&E", "CON ED", "CONEDISON", "WATER DEPT", "ELECTRIC", "GAS COMPANY", "UTILITY", "INTERNET SERVICE"]
+    },
+    {
+      "name": "Insurance",
+      "patterns": ["GEICO", "STATE FARM", "PROGRESSIVE", "ALLSTATE", "LIBERTY MUTUAL", "USAA INS", "INSURANCE"]
+    },
+    {
+      "name": "Subscriptions & Streaming",
+      "patterns": ["NETFLIX", "HULU", "SPOTIFY", "DISNEY+", "DISNEY PLUS", "HBO MAX", "MAX.COM", "APPLE.COM/BILL", "APPLE MUSIC", "YOUTUBE PREMIUM", "AMAZON PRIME", "PRIME VIDEO", "PARAMOUNT+", "PEACOCK", "AUDIBLE", "PATREON", "ICLOUD", "GOOGLE STORAGE", "ADOBE", "DROPBOX", "NYTIMES", "SIRIUSXM"]
+    },
+    {
+      "name": "Groceries",
+      "patterns": ["SAFEWAY", "KROGER", "WHOLEFDS", "WHOLE FOODS", "TRADER JOE", "WALMART GROCERY", "COSTCO WHSE", "COSTCO WHOLESALE", "ALDI", "PUBLIX", "ALBERTSONS", "VONS", "H MART", "SPROUTS", "STOP & SHOP", "GIANT FOOD", "WEGMANS", "MEIJER", "FOOD LION", "GROCERY"]
+    },
+    {
+      "name": "Dining & Coffee",
+      "patterns": ["STARBUCKS", "DUNKIN", "COFFEE", "CAFE", "RESTAURANT", "GRUBHUB", "DOORDASH", "UBER EATS", "UBEREATS", "POSTMATES", "PIZZA", "MCDONALD", "CHIPOTLE", "TACO BELL", "WENDY", "SUBWAY", "BAR & GRILL", "BREWING", "BREWERY", "BISTRO", "DINER"]
+    },
+    {
+      "name": "Gas & Fuel",
+      "patterns": ["SHELL", "CHEVRON", "EXXON", "MOBIL", " BP ", "CITGO", "76 ", "ARCO", "SPEEDWAY", "CIRCLE K", "VALERO", "SUNOCO", "GAS STATION", "FUEL"]
+    },
+    {
+      "name": "Rideshare & Transit",
+      "patterns": ["UBER *TRIP", "UBER TRIP", "LYFT", "TAXI", "METRO TRANSIT", "MTA ", "BART", "TRANSIT AUTH", "PARKING", "TOLL"]
+    },
+    {
+      "name": "Travel & Lodging",
+      "patterns": ["DELTA AIR", "UNITED AIR", "SOUTHWEST", "AMERICAN AIR", "JETBLUE", "ALASKA AIR", "SPIRIT AIR", "MARRIOTT", "HILTON", "HYATT", "AIRBNB", "VRBO", "EXPEDIA", "BOOKING.COM", "HOTEL", "RENTAL CAR", "HERTZ", "AVIS", "ENTERPRISE RENT"]
+    },
+    {
+      "name": "Shopping & Retail",
+      "patterns": ["AMAZON", "AMZN", "TARGET", "WALMART", "BEST BUY", "EBAY", "ETSY", "IKEA", "HOME DEPOT", "LOWES", "MACY", "NORDSTROM", "TJ MAXX", "MARSHALLS", "OLD NAVY", "GAP ", "ZARA", "H&M", "SHEIN", "TEMU"]
+    },
+    {
+      "name": "Health & Fitness",
+      "patterns": ["PLANET FITNESS", "LA FITNESS", "EQUINOX", "24 HOUR FITNESS", "YOGA", "PELOTON", "GYM", "CROSSFIT", "STRAVA"]
+    },
+    {
+      "name": "Medical & Pharmacy",
+      "patterns": ["CVS", "WALGREENS", "RITE AID", "PHARMACY", "MEDICAL", "CLINIC", "DENTAL", "DENTIST", "OPTOMETRY", "URGENT CARE", "HOSPITAL", "LABCORP", "QUEST DIAGNOSTICS"]
+    },
+    {
+      "name": "Entertainment",
+      "patterns": ["AMC ", "REGAL CINEMA", "CINEMARK", "TICKETMASTER", "STUBHUB", "STEAM GAMES", "STEAMGAMES", "PLAYSTATION", "XBOX", "NINTENDO", "BOWLING", "MUSEUM", "LIVE NATION"]
+    },
+    {
+      "name": "Personal Care",
+      "patterns": ["SALON", "BARBER", "SPA ", "NAIL", "SEPHORA", "ULTA"]
+    },
+    {
+      "name": "Education",
+      "patterns": ["TUITION", "UNIVERSITY", "COLLEGE", "COURSERA", "UDEMY", "STUDENT LOAN", "SCHOOL DIST"]
+    },
+    {
+      "name": "Charity & Donations",
+      "patterns": ["GOFUNDME", "RED CROSS", "DONATION", "DONAT", "CHARITY", "UNICEF"]
+    },
+    {
+      "name": "Pets",
+      "patterns": ["PETCO", "PETSMART", "CHEWY", " VET ", "VETERINARY", "ANIMAL HOSPITAL"]
+    },
+    {
+      "name": "Kids & Family",
+      "patterns": ["DAYCARE", "CHILDCARE", "PRESCHOOL", "TOYS R US", "BABIES R US"]
+    },
+    {
+      "name": "Fees & Charges",
+      "patterns": ["OVERDRAFT", "LATE FEE", "ATM FEE", "MAINTENANCE FEE", "SERVICE CHARGE", "FOREIGN TRANSACTION FEE", "NSF FEE", "ANNUAL FEE", "INTEREST CHARGE"]
+    },
+    {
+      "name": "Cash & ATM",
+      "patterns": ["ATM WITHDRAWAL", "CASH WITHDRAWAL", "ATM "]
+    }
+  ]
+}
